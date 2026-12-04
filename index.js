@@ -29,7 +29,7 @@ configureCloudinary();
 
 const allowedOrigins = (
   process.env.ALLOWED_ORIGINS ||
-  "http://localhost:3000,http://localhost:3001,http://localhost:3002"
+  "http://localhost:3000,http://localhost:3001,http://localhost:3002, https://imac-hospitals-cms.netlify.app, https://imac-hospitals-kph3.netlify.app"
 )
   .split(",")
   .map((origin) => origin.trim())
