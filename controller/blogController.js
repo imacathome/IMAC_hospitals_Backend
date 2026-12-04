@@ -6,6 +6,7 @@ import {
   getRelatedBlogPostsService,
   listBlogPostsService,
   updateBlogPostService,
+  uploadBlogCoverService,
 } from "../services/blogService.js";
 
 export const listPublicBlogs = async (req, res, next) => {
@@ -69,6 +70,22 @@ export const updateBlog = async (req, res, next) => {
       success: true,
       message: `Blog updated (${post.status})`,
       response: post,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const uploadBlogCover = async (req, res, next) => {
+  try {
+    const result = await uploadBlogCoverService(
+      { file: req.file, alt: req.body?.alt, title: req.body?.title },
+      req.staff?.name
+    );
+    return res.status(201).json({
+      success: true,
+      message: "Cover image uploaded",
+      response: result,
     });
   } catch (error) {
     return next(error);

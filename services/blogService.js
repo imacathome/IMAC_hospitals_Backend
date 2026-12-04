@@ -1,5 +1,7 @@
 import BlogPost from "../models/blogPost.js";
+import MediaAsset from "../models/mediaAsset.js";
 import { ApiError } from "../utils/apiError.js";
+import { configureCloudinary, uploadBufferToCloudinary } from "../utils/cloudinary.js";
 import { estimateReadTime, toSlug } from "../utils/templateHelper.js";
 import { recordActivityLog } from "./activityLogService.js";
 
@@ -10,6 +12,92 @@ const buildPublicVisibilityFilter = () => {
       { status: "Published" },
       { status: "Scheduled", date: { $lte: today } },
     ],
+  };
+};
+
+const formatDisplayDate = (dateStr = "") => {
+  if (!dateStr) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const parsed = new Date(`${dateStr}T00:00:00Z`);
+    if (!Number.isNaN(parsed.getTime())) {
+      return new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(parsed);
+    }
+  }
+  return dateStr;
+};
+
+/**
+ * Parse CMS markdown body into structured contentSections & tableOfContents.
+ */
+const markdownToSections = (body = "") => {
+  const lines = String(body || "").replace(/\r\n/g, "\n").split("\n");
+  const sections = [];
+  let current = { id: "overview", heading: "Overview", paragraphs: [], bulletPoints: [] };
+  let hasExplicitSection = false;
+  let paragraphBuffer = [];
+
+  const flushParagraph = () => {
+    if (paragraphBuffer.length > 0) {
+      current.paragraphs.push(paragraphBuffer.join(" ").trim());
+      paragraphBuffer = [];
+    }
+  };
+
+  const pushCurrent = () => {
+    flushParagraph();
+    if (hasExplicitSection || current.paragraphs.length || current.bulletPoints.length) {
+      sections.push({
+        id: current.id,
+        heading: current.heading,
+        paragraphs: current.paragraphs,
+        ...(current.bulletPoints.length ? { bulletPoints: current.bulletPoints } : {}),
+      });
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      continue;
+    }
+
+    if (line.startsWith("## ")) {
+      pushCurrent();
+      const heading = line.slice(3).trim();
+      const id = toSlug(heading) || `sec-${sections.length + 1}`;
+      current = { id, heading, paragraphs: [], bulletPoints: [] };
+      hasExplicitSection = true;
+    } else if (line.startsWith("### ")) {
+      flushParagraph();
+      current.paragraphs.push(line.slice(4).trim());
+    } else if (line.startsWith("- ") || line.startsWith("* ")) {
+      flushParagraph();
+      const item = line.slice(2).trim();
+      if (item) current.bulletPoints.push(item);
+    } else if (line.startsWith("> ")) {
+      flushParagraph();
+      const quote = line.slice(2).trim();
+      if (quote) current.paragraphs.push(quote);
+    } else {
+      paragraphBuffer.push(line);
+    }
+  }
+
+  pushCurrent();
+  return sections;
+};
+
+const normalizePostOutput = (post) => {
+  if (!post) return null;
+  return {
+    ...post,
+    category: post.cat || "Guides",
   };
 };
 
@@ -35,20 +123,24 @@ export const listBlogPostsService = async (filters = {}, { publicOnly = false } 
   }
 
   if (filters.search && String(filters.search).trim()) {
-    const regex = new RegExp(String(filters.search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    const regex = new RegExp(
+      String(filters.search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      "i"
+    );
     clauses.push({
       $or: [{ title: regex }, { excerpt: regex }, { cat: regex }, { kw: regex }],
     });
   }
 
   const query = clauses.length ? { $and: clauses } : {};
-  return BlogPost.find(query).sort({ date: -1, createdAt: -1 }).lean();
+  const posts = await BlogPost.find(query).sort({ date: -1, createdAt: -1 }).lean();
+  return posts.map(normalizePostOutput);
 };
 
 export const getBlogPostByIdService = async (id) => {
   const post = await BlogPost.findById(id).lean();
   if (!post) throw new ApiError(404, "Blog post not found");
-  return post;
+  return normalizePostOutput(post);
 };
 
 export const getBlogPostBySlugService = async (slug, { publicOnly = false } = {}) => {
@@ -57,7 +149,7 @@ export const getBlogPostBySlugService = async (slug, { publicOnly = false } = {}
     : { slug };
   const post = await BlogPost.findOne(query).lean();
   if (!post) throw new ApiError(404, "Blog post not found");
-  return post;
+  return normalizePostOutput(post);
 };
 
 export const getRelatedBlogPostsService = async (currentSlug, limit = 3) => {
@@ -65,11 +157,12 @@ export const getRelatedBlogPostsService = async (currentSlug, limit = 3) => {
   const publicFilter = buildPublicVisibilityFilter();
 
   if (!current) {
-    return BlogPost.find(publicFilter).sort({ date: -1 }).limit(limit).lean();
+    const fallback = await BlogPost.find(publicFilter).sort({ date: -1 }).limit(limit).lean();
+    return fallback.map(normalizePostOutput);
   }
 
   const relatedSlugs = current.relatedPostSlugs || [];
-  return BlogPost.find({
+  const matches = await BlogPost.find({
     $and: [
       publicFilter,
       { slug: { $ne: currentSlug } },
@@ -84,6 +177,8 @@ export const getRelatedBlogPostsService = async (currentSlug, limit = 3) => {
     .sort({ date: -1 })
     .limit(limit)
     .lean();
+
+  return matches.map(normalizePostOutput);
 };
 
 const resolveSlug = async (rawSlug, title, excludeId = null) => {
@@ -91,7 +186,6 @@ const resolveSlug = async (rawSlug, title, excludeId = null) => {
   let candidate = base;
   let counter = 1;
 
-  // Ensure slug uniqueness
   while (true) {
     const query = excludeId
       ? { slug: candidate, _id: { $ne: excludeId } }
@@ -101,6 +195,43 @@ const resolveSlug = async (rawSlug, title, excludeId = null) => {
     counter += 1;
     candidate = `${base}-${counter}`;
   }
+};
+
+export const uploadBlogCoverService = async ({ file, alt = "", title = "" }, actor = "Editorial") => {
+  if (!file) {
+    throw new ApiError(400, "Cover image file is required");
+  }
+  if (!configureCloudinary()) {
+    throw new ApiError(500, "Cloudinary credentials are not configured on the server");
+  }
+
+  const uploaded = await uploadBufferToCloudinary(file.buffer, "imac-blogs");
+  const filename = file.originalname || `blog-cover-${Date.now()}.jpg`;
+
+  const asset = await MediaAsset.create({
+    title: title || filename,
+    filename,
+    url: uploaded.secure_url,
+    publicId: uploaded.public_id,
+    folder: "Blog",
+    alt: alt || title || "IMAC At Home blog cover image",
+    dimensions:
+      uploaded.width && uploaded.height ? `${uploaded.width} × ${uploaded.height}` : "",
+    size: `${Math.max(1, Math.round((uploaded.bytes || file.size) / 1024))} KB`,
+    usedIn: ["Blog"],
+  });
+
+  await recordActivityLog({
+    k: "cms",
+    x: `Blog cover "${asset.title}" uploaded by ${actor}`,
+    actor,
+  });
+
+  return {
+    url: uploaded.secure_url,
+    publicId: uploaded.public_id,
+    asset: asset.toObject(),
+  };
 };
 
 export const createBlogPostService = async (payload, actor = "Editorial") => {
@@ -116,15 +247,30 @@ export const createBlogPostService = async (payload, actor = "Editorial") => {
       : payload.status || "Draft";
 
   const slug = await resolveSlug(payload.slug, payload.title);
+  const cat = payload.cat || payload.category || "Guides";
+  const contentSections =
+    Array.isArray(payload.contentSections) && payload.contentSections.length
+      ? payload.contentSections
+      : payload.body
+      ? markdownToSections(payload.body)
+      : [];
+  const tableOfContents =
+    Array.isArray(payload.tableOfContents) && payload.tableOfContents.length
+      ? payload.tableOfContents
+      : contentSections.map((s) => ({ id: s.id, title: s.heading }));
 
   const post = await BlogPost.create({
     ...payload,
+    cat,
     title: payload.title.trim(),
     slug,
     date,
+    publishDate: payload.publishDate || formatDisplayDate(date),
     status: resolvedStatus,
     author: payload.author || actor,
-    readTime: payload.readTime || estimateReadTime(payload),
+    readTime: payload.readTime || estimateReadTime({ ...payload, contentSections }),
+    contentSections,
+    tableOfContents,
   });
 
   await recordActivityLog({
@@ -133,7 +279,7 @@ export const createBlogPostService = async (payload, actor = "Editorial") => {
     actor,
   });
 
-  return post.toObject();
+  return normalizePostOutput(post.toObject());
 };
 
 export const updateBlogPostService = async (id, payload, actor = "Editorial") => {
@@ -153,22 +299,36 @@ export const updateBlogPostService = async (id, payload, actor = "Editorial") =>
       ? await resolveSlug(payload.slug, nextTitle, id)
       : existing.slug;
 
-  const mergedForReadTime = {
-    body: payload.body !== undefined ? payload.body : existing.body,
-    contentSections:
-      payload.contentSections !== undefined ? payload.contentSections : existing.contentSections,
-  };
+  const nextCat = payload.cat || payload.category || existing.cat;
+  const nextBody = payload.body !== undefined ? payload.body : existing.body;
+
+  let nextSections =
+    payload.contentSections !== undefined ? payload.contentSections : existing.contentSections;
+  if (payload.body !== undefined && payload.contentSections === undefined) {
+    nextSections = markdownToSections(nextBody);
+  }
+
+  let nextToc =
+    payload.tableOfContents !== undefined ? payload.tableOfContents : existing.tableOfContents;
+  if (payload.body !== undefined && payload.tableOfContents === undefined) {
+    nextToc = nextSections.map((s) => ({ id: s.id, title: s.heading }));
+  }
 
   const updated = await BlogPost.findByIdAndUpdate(
     id,
     {
       $set: {
         ...payload,
+        cat: nextCat,
         title: nextTitle,
         slug: nextSlug,
         date: nextDate,
+        publishDate: payload.publishDate ?? (existing.publishDate || formatDisplayDate(nextDate)),
+        updatedDate: payload.updatedDate ?? formatDisplayDate(today),
         status: nextStatus,
-        readTime: payload.readTime || estimateReadTime(mergedForReadTime),
+        contentSections: nextSections,
+        tableOfContents: nextToc,
+        readTime: payload.readTime || estimateReadTime({ body: nextBody, contentSections: nextSections }),
       },
     },
     { new: true, runValidators: true }
@@ -180,7 +340,7 @@ export const updateBlogPostService = async (id, payload, actor = "Editorial") =>
     actor,
   });
 
-  return updated;
+  return normalizePostOutput(updated);
 };
 
 export const deleteBlogPostService = async (id, actor = "Editorial") => {

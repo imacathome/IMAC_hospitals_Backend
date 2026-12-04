@@ -18,6 +18,7 @@ const blogPostSchema = new mongoose.Schema(
     slug: { type: String, required: true, unique: true, trim: true, lowercase: true, index: true },
     subtitle: { type: String, default: "" },
     cat: { type: String, default: "Guides", index: true },
+    tags: { type: [String], default: [] },
     status: {
       type: String,
       enum: ["Draft", "Scheduled", "Published"],
@@ -43,6 +44,7 @@ const blogPostSchema = new mongoose.Schema(
       verified: Boolean,
     },
     coverImage: { type: String, default: "" },
+    coverImagePublicId: { type: String, default: "" },
     coverImageAlt: { type: String, default: "" },
     kw: { type: String, default: "" },
     metaT: { type: String, default: "" },

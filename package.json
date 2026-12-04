@@ -7,8 +7,6 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "seed": "node db/seed.js",
-    "seed:reset": "node db/seed.js --reset",
     "check": "node -e \"import('./index.js').catch(e => { console.error(e); process.exit(1); })\""
   },
   "engines": {

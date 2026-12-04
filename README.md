@@ -10,9 +10,7 @@ ES6 Module (`"type": "module"`) Node.js + Express 5 + MongoDB (Mongoose) backend
 IMAC-Backend/
 ├── index.js                      # Express app, middleware pipeline, route mounting
 ├── db/
-│   ├── db.js                     # MongoDB Mongoose connection
-│   ├── seedData.js               # Reusable IMAC & IMAC-CMS seed dataset
-│   └── seed.js                   # CLI seed script (npm run seed / npm run seed:reset)
+│   └── db.js                     # MongoDB Mongoose connection
 ├── models/                       # Mongoose schemas & data models
 │   ├── lead.js                   # Callback/enquiry leads + activity timeline
 │   ├── blogPost.js               # Blog posts (CMS markdown + SEO + rich IMAC sections)
@@ -61,16 +59,10 @@ IMAC-Backend/
     └── whatsappSender.js
 ```
 
-## Setup & Database Seeding
+## Setup
 
 1. Configure `.env` (already scaffolded from `.env.example`) with your MongoDB URI (`MONGODB_URI`), JWT secrets, and optional SMTP / Cloudinary / WhatsApp credentials.
-2. Seed the database:
-   ```bash
-   npm run seed
-   # or reset and re-seed:
-   npm run seed:reset
-   ```
-3. Start the server:
+2. Start the server:
    ```bash
    npm run dev
    ```
@@ -92,8 +84,8 @@ Single hardcoded admin account configured in `.env` (no sign-up, no user DB mode
   - `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
   - `GET /api/dashboard/summary`
   - `GET/POST /api/leads`, `GET/PATCH/DELETE /api/leads/:id`, `GET /api/leads/export?format=csv|xlsx`, `PATCH /api/leads/bulk/status`, `PATCH /api/leads/bulk/assign`, `POST /api/leads/:id/email`, `POST /api/leads/:id/whatsapp`, `POST /api/leads/bulk/email`
-  - `GET/POST /api/blogs`, `GET/PATCH/DELETE /api/blogs/:id`
+  - `GET/POST /api/blogs`, `POST /api/blogs/upload-cover`, `GET/PATCH/DELETE /api/blogs/:id`
   - `GET/POST/PATCH/DELETE /api/cms/{services,areas,pages,testimonials,templates}`
   - `GET /api/cms/media`, `POST /api/cms/media/upload`, `PATCH/DELETE /api/cms/media/:id`
-  - `GET/PUT /api/cms/settings`, `GET /api/cms/logs`, `POST /api/cms/reset-seed`
+  - `GET/PUT /api/cms/settings`, `GET /api/cms/logs`
   - `GET/PUT /api/automations`, `POST /api/automations/test-lead`, `POST /api/automations/run-followups`

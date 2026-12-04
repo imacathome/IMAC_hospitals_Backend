@@ -11,7 +11,6 @@ import {
   uploadMediaAssetService,
 } from "../services/cmsContentService.js";
 import { getRecentLogsService } from "../services/activityLogService.js";
-import { seedDatabase } from "../db/seedData.js";
 
 /**
  * Factory for standard list/get/create/update/delete Express handlers.
@@ -116,19 +115,6 @@ export const getActivityLogs = async (req, res, next) => {
   try {
     const logs = await getRecentLogsService(req.query.limit, req.query.kind);
     return res.status(200).json({ success: true, response: logs });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-export const resetSeedData = async (req, res, next) => {
-  try {
-    const summary = await seedDatabase({ reset: true });
-    return res.status(200).json({
-      success: true,
-      message: "Sample CMS & CRM data restored",
-      response: summary,
-    });
   } catch (error) {
     return next(error);
   }

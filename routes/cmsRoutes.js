@@ -5,7 +5,6 @@ import {
   getSettings,
   mediaHandlers,
   pageHandlers,
-  resetSeedData,
   serviceHandlers,
   templateHandlers,
   testimonialHandlers,
@@ -41,6 +40,5 @@ router.delete("/media/:id", mediaHandlers.remove);
 router.get("/settings", getSettings);
 router.put("/settings", updateSettings);
 router.get("/logs", getActivityLogs);
-router.post("/reset-seed", resetSeedData);
 
 export default router;
