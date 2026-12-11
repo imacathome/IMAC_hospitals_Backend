@@ -41,7 +41,7 @@ export const sendTestLead = async (req, res, next) => {
       phone: "+91 90000 00000",
       email: req.body?.email || "test@example.com",
       service: firstService?.title || "Nursing care at home",
-      area: firstArea?.name || "Thane",
+      area: firstArea?.name || "Western Mumbai",
       source: "Website form",
       message: "Test from automations screen",
     });

@@ -70,7 +70,7 @@ export const createLeadService = async (payload) => {
     phone: String(payload.phone).trim(),
     email: String(payload.email || "").trim().toLowerCase(),
     service: payload.service || "Nursing care at home",
-    area: payload.area || "Mumbai",
+    area: payload.area || "Western Mumbai",
     source,
     status: "New",
     owner: defaultOwner,
@@ -123,6 +123,7 @@ export const updateLeadService = async (id, patch, actor = "Staff") => {
   if (patch.owner !== undefined) lead.owner = patch.owner;
   if (patch.service !== undefined) lead.service = patch.service;
   if (patch.area !== undefined) lead.area = patch.area;
+  if (patch.message !== undefined) lead.message = String(patch.message || "").trim();
   if (patch.nri !== undefined) lead.nri = Boolean(patch.nri);
   if (patch.value !== undefined) lead.value = Math.max(0, Number(patch.value) || 0);
 

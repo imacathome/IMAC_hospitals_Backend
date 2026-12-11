@@ -12,7 +12,7 @@ const DEFAULT_AUTOMATION = {
     on: true,
     delay: 0,
     subject: "We've received your request, {{first_name}}",
-    body: "Hi {{first_name}},\n\nThank you for contacting IMAC At Home about {{service}} in {{area}}. Your reference number is {{ref}}.\n\nA care coordinator will call you on {{phone}} within 30 minutes (8 am to 10 pm). For anything urgent, call +91 74997 86044.\n\nWarm regards,\nIMAC At Home Care Team",
+    body: "Hi {{first_name}},\n\nThank you for contacting IMAC At Home about {{service}} in {{area}}. Your reference number is {{ref}}.\n\nA care coordinator will call you on {{phone}} within 30 minutes (8 am to 10 pm). For anything urgent, call +91 7499 786 044.\n\nWarm regards,\nIMAC At Home Care Team",
   },
   teamAlert: {
     on: true,
