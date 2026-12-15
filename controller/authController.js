@@ -151,7 +151,12 @@ export const updateUser = async (req, res, next) => {
 
 export const resetUserPassword = async (req, res, next) => {
   try {
-    const result = await resetUserPasswordService(req.params.id, req.user, req.ip || "");
+    const result = await resetUserPasswordService(
+      req.params.id,
+      req.user,
+      req.ip || "",
+      req.body?.password || ""
+    );
     const statusMsg = result.emailDispatch?.simulated
       ? "Password reset (email simulated — SMTP not configured)"
       : "Temporary password reset and emailed";

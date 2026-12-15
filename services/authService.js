@@ -440,9 +440,13 @@ export const createUserService = async (payload, actor, ip = "") => {
     throw new ApiError(409, "A user with this email already exists");
   }
 
+  if (payload.password !== undefined && String(payload.password).trim() !== "" && String(payload.password).length < 8) {
+    throw new ApiError(400, "Password must be at least 8 characters");
+  }
+
   const temporaryPassword =
-    payload.password && String(payload.password).length >= 8
-      ? String(payload.password)
+    payload.password && String(payload.password).trim().length >= 8
+      ? String(payload.password).trim()
       : generateTempPassword(12);
 
   const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
@@ -457,7 +461,8 @@ export const createUserService = async (payload, actor, ip = "") => {
     permissions: resolved.permissions,
     modules: resolved.modules,
     leadVisibility: leadVisibility === "assigned" ? "assigned" : "all",
-    mustChangePassword: true,
+    mustChangePassword:
+      payload.mustChangePassword !== undefined ? Boolean(payload.mustChangePassword) : true,
     isActive: true,
     createdBy: actor?.name || "Super User",
   });
@@ -533,6 +538,20 @@ export const updateUserService = async (targetId, payload, actor, ip = "") => {
     user.leadVisibility = payload.leadVisibility;
   }
 
+  let passwordUpdated = false;
+  if (payload.password !== undefined && String(payload.password).trim() !== "") {
+    if (String(payload.password).trim().length < 8) {
+      throw new ApiError(400, "Password must be at least 8 characters");
+    }
+    user.password = await bcrypt.hash(String(payload.password).trim(), 10);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    passwordUpdated = true;
+  }
+
+  if (payload.mustChangePassword !== undefined) {
+    user.mustChangePassword = Boolean(payload.mustChangePassword);
+  }
+
   if (payload.isActive !== undefined) {
     const nextActive = Boolean(payload.isActive);
     if (!nextActive && user.isActive) {
@@ -551,6 +570,7 @@ export const updateUserService = async (targetId, payload, actor, ip = "") => {
     modules: sanitized.modules,
     leadVisibility: sanitized.leadVisibility,
     isActive: sanitized.isActive,
+    ...(passwordUpdated ? { passwordUpdated: true } : {}),
   };
 
   await recordAuditLog({
@@ -567,11 +587,18 @@ export const updateUserService = async (targetId, payload, actor, ip = "") => {
   return sanitized;
 };
 
-export const resetUserPasswordService = async (targetId, actor, ip = "") => {
+export const resetUserPasswordService = async (targetId, actor, ip = "", customPassword = "") => {
   const user = await User.findById(targetId);
   if (!user) throw new ApiError(404, "User not found");
 
-  const temporaryPassword = generateTempPassword(12);
+  if (customPassword && String(customPassword).trim().length < 8) {
+    throw new ApiError(400, "Password must be at least 8 characters");
+  }
+
+  const temporaryPassword =
+    customPassword && String(customPassword).trim().length >= 8
+      ? String(customPassword).trim()
+      : generateTempPassword(12);
   user.password = await bcrypt.hash(temporaryPassword, 10);
   user.mustChangePassword = true;
   user.tokenVersion = (user.tokenVersion || 0) + 1;
