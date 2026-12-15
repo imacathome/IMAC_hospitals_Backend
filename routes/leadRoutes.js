@@ -1,9 +1,11 @@
 import express from "express";
 import {
+  addLeadComment,
   bulkAssignLeadOwner,
   bulkUpdateLeadStatus,
   createAdminLead,
   deleteLead,
+  deleteLeadComment,
   exportLeads,
   getLeadById,
   listLeads,
@@ -11,26 +13,39 @@ import {
   sendEmailToLead,
   sendWhatsAppToLead,
   updateLead,
+  updateLeadComment,
 } from "../controller/leadController.js";
-import { verifyAdminToken } from "../middlewares/authMiddleware.js";
+import { requireAccess, verifyAuthToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
-router.use(verifyAdminToken);
+router.use(verifyAuthToken);
 
-router.get("/", listLeads);
-router.post("/", createAdminLead);
-router.get("/export", exportLeads);
+router.get("/", requireAccess("leads", "read"), listLeads);
+router.post("/", requireAccess("leads", "write"), createAdminLead);
+router.get("/export", requireAccess("leads", "read"), (req, res, next) => {
+  if (req.user.role === "employee" && req.user.permissions?.commentsOnly) {
+    return res.status(403).json({
+      success: false,
+      message: "Forbidden: Employees cannot export leads",
+    });
+  }
+  return exportLeads(req, res, next);
+});
 
-router.patch("/bulk/status", bulkUpdateLeadStatus);
-router.patch("/bulk/assign", bulkAssignLeadOwner);
-router.post("/bulk/email", sendBulkEmailToLeads);
+router.patch("/bulk/status", requireAccess("leads", "modify"), bulkUpdateLeadStatus);
+router.patch("/bulk/assign", requireAccess("leads", "modify"), bulkAssignLeadOwner);
+router.post("/bulk/email", requireAccess("leads", "modify"), sendBulkEmailToLeads);
 
-router.get("/:id", getLeadById);
-router.patch("/:id", updateLead);
-router.delete("/:id", deleteLead);
+router.get("/:id", requireAccess("leads", "read"), getLeadById);
+router.patch("/:id", requireAccess("leads", "modify"), updateLead);
+router.delete("/:id", requireAccess("leads", "delete"), deleteLead);
 
-router.post("/:id/email", sendEmailToLead);
-router.post("/:id/whatsapp", sendWhatsAppToLead);
+router.post("/:id/comments", requireAccess("leads", "comment"), addLeadComment);
+router.patch("/:id/comments/:commentId", requireAccess("leads", "comment"), updateLeadComment);
+router.delete("/:id/comments/:commentId", requireAccess("leads", "delete"), deleteLeadComment);
+
+router.post("/:id/email", requireAccess("leads", "modify"), sendEmailToLead);
+router.post("/:id/whatsapp", requireAccess("leads", "modify"), sendWhatsAppToLead);
 
 export default router;

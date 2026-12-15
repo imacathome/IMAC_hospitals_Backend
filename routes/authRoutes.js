@@ -1,12 +1,17 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import {
-  getCurrentAdmin,
-  loginAdmin,
-  logoutAdmin,
+  changePassword,
+  createUser,
+  getCurrentUser,
+  listUsers,
+  loginUser,
+  logoutUser,
   refreshToken,
+  resetUserPassword,
+  updateUser,
 } from "../controller/authController.js";
-import { verifyAdminToken } from "../middlewares/authMiddleware.js";
+import { requireRole, verifyAuthToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
@@ -23,9 +28,16 @@ const loginRateLimiter = rateLimit({
   },
 });
 
-router.post("/login", loginRateLimiter, loginAdmin);
+router.post("/login", loginRateLimiter, loginUser);
 router.post("/refresh", refreshToken);
-router.post("/logout", logoutAdmin);
-router.get("/me", verifyAdminToken, getCurrentAdmin);
+router.post("/logout", logoutUser);
+router.get("/me", verifyAuthToken, getCurrentUser);
+router.post("/change-password", verifyAuthToken, changePassword);
+
+/* Super User only — no public sign-up */
+router.get("/users", verifyAuthToken, requireRole("super_user"), listUsers);
+router.post("/users", verifyAuthToken, requireRole("super_user"), createUser);
+router.patch("/users/:id", verifyAuthToken, requireRole("super_user"), updateUser);
+router.post("/users/:id/reset-password", verifyAuthToken, requireRole("super_user"), resetUserPassword);
 
 export default router;

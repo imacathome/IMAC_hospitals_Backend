@@ -20,6 +20,8 @@ import leadRoutes from "./routes/leadRoutes.js";
 import blogRoutes from "./routes/blogRoutes.js";
 import cmsRoutes from "./routes/cmsRoutes.js";
 import automationRoutes from "./routes/automationRoutes.js";
+import auditRoutes from "./routes/auditRoutes.js";
+import { ensureSuperUserExists } from "./services/authService.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -88,6 +90,7 @@ app.use("/api/leads", leadRoutes);
 app.use("/api/blogs", blogRoutes);
 app.use("/api/cms", cmsRoutes);
 app.use("/api/automations", automationRoutes);
+app.use("/api/audit-logs", auditRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -104,6 +107,7 @@ const PORT = Number(process.env.PORT) || 5000;
 const startServer = async () => {
   try {
     await connectDB();
+    await ensureSuperUserExists();
     server.listen(PORT, () => {
       logger.info(`IMAC-Backend listening on http://localhost:${PORT}`);
     });

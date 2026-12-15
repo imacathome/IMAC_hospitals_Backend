@@ -7,18 +7,23 @@ import {
   updateBlog,
   uploadBlogCover,
 } from "../controller/blogController.js";
-import { verifyAdminToken } from "../middlewares/authMiddleware.js";
+import { requireAccess, verifyAuthToken } from "../middlewares/authMiddleware.js";
 import { uploadMedia } from "../middlewares/uploadMiddleware.js";
 
 const router = express.Router();
 
-router.use(verifyAdminToken);
+router.use(verifyAuthToken);
 
-router.post("/upload-cover", uploadMedia.single("file"), uploadBlogCover);
-router.get("/", listAdminBlogs);
-router.get("/:id", getAdminBlogById);
-router.post("/", createBlog);
-router.patch("/:id", updateBlog);
-router.delete("/:id", deleteBlog);
+router.post(
+  "/upload-cover",
+  requireAccess("blog", "write"),
+  uploadMedia.single("file"),
+  uploadBlogCover
+);
+router.get("/", requireAccess("blog", "read"), listAdminBlogs);
+router.get("/:id", requireAccess("blog", "read"), getAdminBlogById);
+router.post("/", requireAccess("blog", "write"), createBlog);
+router.patch("/:id", requireAccess("blog", "modify"), updateBlog);
+router.delete("/:id", requireAccess("blog", "delete"), deleteBlog);
 
 export default router;

@@ -10,6 +10,7 @@ import { ApiError } from "../utils/apiError.js";
 import { toSlug } from "../utils/templateHelper.js";
 import { configureCloudinary, uploadBufferToCloudinary } from "../utils/cloudinary.js";
 import { recordActivityLog } from "./activityLogService.js";
+import { recordAuditLog } from "./auditService.js";
 
 /**
  * Shared CRUD helper factory to avoid duplicating Mongoose boilerplate across CMS entities.
@@ -28,7 +29,8 @@ const createEntityCrud = (Model, entityName, { defaultSort = { createdAt: 1 }, l
     if (!doc) throw new ApiError(404, `${entityName} not found`);
     return doc;
   },
-  async create(payload, actor = "Admin") {
+  async create(payload, actor = null, ip = "") {
+    const actorName = typeof actor === "string" ? actor : actor?.name || "Admin";
     const data = { ...payload };
     if (!data.slug && (data.title || data.name)) {
       data.slug = toSlug(data.title || data.name);
@@ -37,38 +39,70 @@ const createEntityCrud = (Model, entityName, { defaultSort = { createdAt: 1 }, l
     if (logChanges) {
       await recordActivityLog({
         k: "cms",
-        x: `${entityName} "${created.title || created.name}" created by ${actor}`,
-        actor,
+        x: `${entityName} "${created.title || created.name}" created by ${actorName}`,
+        actor: actorName,
       });
     }
+    await recordAuditLog({
+      actor: typeof actor === "object" ? actor : { name: actorName },
+      action: "CREATE",
+      resource: entityName.replace(/\s+/g, ""),
+      resourceId: created._id.toString(),
+      summary: `Created ${entityName} "${created.title || created.name || created._id}"`,
+      after: created.toObject(),
+      ip,
+    });
     return created.toObject();
   },
-  async update(id, payload, actor = "Admin") {
+  async update(id, payload, actor = null, ip = "") {
+    const actorName = typeof actor === "string" ? actor : actor?.name || "Admin";
+    const before = await Model.findById(id).lean();
+    if (!before) throw new ApiError(404, `${entityName} not found`);
+
     const updated = await Model.findByIdAndUpdate(
       id,
       { $set: payload },
       { new: true, runValidators: true }
     ).lean();
-    if (!updated) throw new ApiError(404, `${entityName} not found`);
     if (logChanges) {
       await recordActivityLog({
         k: "cms",
-        x: `${entityName} "${updated.title || updated.name}" updated by ${actor}`,
-        actor,
+        x: `${entityName} "${updated.title || updated.name}" updated by ${actorName}`,
+        actor: actorName,
       });
     }
+    await recordAuditLog({
+      actor: typeof actor === "object" ? actor : { name: actorName },
+      action: "UPDATE",
+      resource: entityName.replace(/\s+/g, ""),
+      resourceId: id,
+      summary: `Updated ${entityName} "${updated.title || updated.name || id}"`,
+      before,
+      after: updated,
+      ip,
+    });
     return updated;
   },
-  async remove(id, actor = "Admin") {
+  async remove(id, actor = null, ip = "") {
+    const actorName = typeof actor === "string" ? actor : actor?.name || "Admin";
     const deleted = await Model.findByIdAndDelete(id).lean();
     if (!deleted) throw new ApiError(404, `${entityName} not found`);
     if (logChanges) {
       await recordActivityLog({
         k: "cms",
-        x: `${entityName} "${deleted.title || deleted.name}" deleted by ${actor}`,
-        actor,
+        x: `${entityName} "${deleted.title || deleted.name}" deleted by ${actorName}`,
+        actor: actorName,
       });
     }
+    await recordAuditLog({
+      actor: typeof actor === "object" ? actor : { name: actorName },
+      action: "DELETE",
+      resource: entityName.replace(/\s+/g, ""),
+      resourceId: id,
+      summary: `Deleted ${entityName} "${deleted.title || deleted.name || id}"`,
+      before: deleted,
+      ip,
+    });
     return deleted;
   },
 });
@@ -143,7 +177,9 @@ export const getSiteSettingsService = async () => {
   return settings;
 };
 
-export const updateSiteSettingsService = async (payload, actor = "Admin") => {
+export const updateSiteSettingsService = async (payload, actor = null, ip = "") => {
+  const actorName = typeof actor === "string" ? actor : actor?.name || "Admin";
+  const before = await getSiteSettingsService();
   const updated = await SiteSettings.findOneAndUpdate(
     { key: "default" },
     { $set: payload },
@@ -152,8 +188,31 @@ export const updateSiteSettingsService = async (payload, actor = "Admin") => {
 
   await recordActivityLog({
     k: "cms",
-    x: `Site settings updated by ${actor}`,
-    actor,
+    x: `Site settings updated by ${actorName}`,
+    actor: actorName,
+  });
+
+  await recordAuditLog({
+    actor: typeof actor === "object" ? actor : { name: actorName },
+    action: "UPDATE",
+    resource: "SiteSettings",
+    resourceId: "default",
+    summary: "Updated site settings",
+    before: {
+      inbox: before?.inbox,
+      phone: before?.phone,
+      wa: before?.wa,
+      hours: before?.hours,
+      theme: before?.theme,
+    },
+    after: {
+      inbox: updated?.inbox,
+      phone: updated?.phone,
+      wa: updated?.wa,
+      hours: updated?.hours,
+      theme: updated?.theme,
+    },
+    ip,
   });
 
   return updated;

@@ -52,7 +52,7 @@ export const getAdminBlogById = async (req, res, next) => {
 
 export const createBlog = async (req, res, next) => {
   try {
-    const post = await createBlogPostService(req.body, req.staff?.name);
+    const post = await createBlogPostService(req.body, req.user, req.ip || "");
     return res.status(201).json({
       success: true,
       message: `Blog saved as ${post.status}`,
@@ -65,7 +65,7 @@ export const createBlog = async (req, res, next) => {
 
 export const updateBlog = async (req, res, next) => {
   try {
-    const post = await updateBlogPostService(req.params.id, req.body, req.staff?.name);
+    const post = await updateBlogPostService(req.params.id, req.body, req.user, req.ip || "");
     return res.status(200).json({
       success: true,
       message: `Blog updated (${post.status})`,
@@ -80,7 +80,7 @@ export const uploadBlogCover = async (req, res, next) => {
   try {
     const result = await uploadBlogCoverService(
       { file: req.file, alt: req.body?.alt, title: req.body?.title },
-      req.staff?.name
+      req.user?.name
     );
     return res.status(201).json({
       success: true,
@@ -94,7 +94,7 @@ export const uploadBlogCover = async (req, res, next) => {
 
 export const deleteBlog = async (req, res, next) => {
   try {
-    await deleteBlogPostService(req.params.id, req.staff?.name);
+    await deleteBlogPostService(req.params.id, req.user, req.ip || "");
     return res.status(200).json({ success: true, message: "Blog post deleted" });
   } catch (error) {
     return next(error);

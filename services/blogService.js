@@ -4,6 +4,7 @@ import { ApiError } from "../utils/apiError.js";
 import { configureCloudinary, uploadBufferToCloudinary } from "../utils/cloudinary.js";
 import { estimateReadTime, toSlug } from "../utils/templateHelper.js";
 import { recordActivityLog } from "./activityLogService.js";
+import { recordAuditLog } from "./auditService.js";
 
 const buildPublicVisibilityFilter = () => {
   const today = new Date().toISOString().slice(0, 10);
@@ -234,7 +235,8 @@ export const uploadBlogCoverService = async ({ file, alt = "", title = "" }, act
   };
 };
 
-export const createBlogPostService = async (payload, actor = "Editorial") => {
+export const createBlogPostService = async (payload, actor = null, ip = "") => {
+  const actorName = typeof actor === "string" ? actor : actor?.name || "Editorial";
   if (!payload.title || !String(payload.title).trim()) {
     throw new ApiError(400, "Post title is required");
   }
@@ -267,7 +269,7 @@ export const createBlogPostService = async (payload, actor = "Editorial") => {
     date,
     publishDate: payload.publishDate || formatDisplayDate(date),
     status: resolvedStatus,
-    author: payload.author || actor,
+    author: payload.author || actorName,
     readTime: payload.readTime || estimateReadTime({ ...payload, contentSections }),
     contentSections,
     tableOfContents,
@@ -276,15 +278,34 @@ export const createBlogPostService = async (payload, actor = "Editorial") => {
   await recordActivityLog({
     k: "cms",
     x: `Blog "${post.title}" saved as ${post.status}`,
-    actor,
+    actor: actorName,
+  });
+
+  await recordAuditLog({
+    actor: typeof actor === "object" ? actor : { name: actorName },
+    action: "CREATE",
+    resource: "BlogPost",
+    resourceId: post._id.toString(),
+    summary: `Created blog "${post.title}" (${post.status})`,
+    after: { title: post.title, slug: post.slug, status: post.status, cat: post.cat },
+    ip,
   });
 
   return normalizePostOutput(post.toObject());
 };
 
-export const updateBlogPostService = async (id, payload, actor = "Editorial") => {
+export const updateBlogPostService = async (id, payload, actor = null, ip = "") => {
+  const actorName = typeof actor === "string" ? actor : actor?.name || "Editorial";
   const existing = await BlogPost.findById(id);
   if (!existing) throw new ApiError(404, "Blog post not found");
+
+  const before = {
+    title: existing.title,
+    slug: existing.slug,
+    status: existing.status,
+    cat: existing.cat,
+    featured: existing.featured,
+  };
 
   const today = new Date().toISOString().slice(0, 10);
   const nextDate = payload.date ?? existing.date;
@@ -337,20 +358,48 @@ export const updateBlogPostService = async (id, payload, actor = "Editorial") =>
   await recordActivityLog({
     k: "cms",
     x: `Blog "${updated.title}" updated (${updated.status})`,
-    actor,
+    actor: actorName,
+  });
+
+  await recordAuditLog({
+    actor: typeof actor === "object" ? actor : { name: actorName },
+    action: "UPDATE",
+    resource: "BlogPost",
+    resourceId: updated._id.toString(),
+    summary: `Updated blog "${updated.title}" (${updated.status})`,
+    before,
+    after: {
+      title: updated.title,
+      slug: updated.slug,
+      status: updated.status,
+      cat: updated.cat,
+      featured: updated.featured,
+    },
+    ip,
   });
 
   return normalizePostOutput(updated);
 };
 
-export const deleteBlogPostService = async (id, actor = "Editorial") => {
+export const deleteBlogPostService = async (id, actor = null, ip = "") => {
+  const actorName = typeof actor === "string" ? actor : actor?.name || "Editorial";
   const deleted = await BlogPost.findByIdAndDelete(id).lean();
   if (!deleted) throw new ApiError(404, "Blog post not found");
 
   await recordActivityLog({
     k: "cms",
     x: `Blog "${deleted.title}" deleted`,
-    actor,
+    actor: actorName,
+  });
+
+  await recordAuditLog({
+    actor: typeof actor === "object" ? actor : { name: actorName },
+    action: "DELETE",
+    resource: "BlogPost",
+    resourceId: id,
+    summary: `Deleted blog "${deleted.title}"`,
+    before: { title: deleted.title, slug: deleted.slug, status: deleted.status },
+    ip,
   });
 
   return deleted;

@@ -4,6 +4,7 @@ import { fillTemplate } from "../utils/templateHelper.js";
 import { sendEmail } from "../utils/emailSender.js";
 import { sendWhatsAppMessage } from "../utils/whatsappSender.js";
 import { recordActivityLog } from "./activityLogService.js";
+import { recordAuditLog } from "./auditService.js";
 import logger from "../utils/logger.js";
 
 const DEFAULT_AUTOMATION = {
@@ -42,7 +43,9 @@ export const getAutomationConfigService = async () => {
   return config;
 };
 
-export const updateAutomationConfigService = async (payload, actor = "Admin") => {
+export const updateAutomationConfigService = async (payload, actor = null, ip = "") => {
+  const actorName = typeof actor === "string" ? actor : actor?.name || "Admin";
+  const before = await getAutomationConfigService();
   const allowedGroups = ["leadEmail", "teamAlert", "whatsapp", "followUp"];
   const update = {};
   for (const group of allowedGroups) {
@@ -59,8 +62,29 @@ export const updateAutomationConfigService = async (payload, actor = "Admin") =>
 
   await recordActivityLog({
     k: "cms",
-    x: `Automation rules updated by ${actor}`,
-    actor,
+    x: `Automation rules updated by ${actorName}`,
+    actor: actorName,
+  });
+
+  await recordAuditLog({
+    actor: typeof actor === "object" ? actor : { name: actorName },
+    action: "UPDATE",
+    resource: "AutomationConfig",
+    resourceId: "default",
+    summary: `Updated automation rules`,
+    before: {
+      leadEmailOn: before?.leadEmail?.on,
+      teamAlertOn: before?.teamAlert?.on,
+      whatsappOn: before?.whatsapp?.on,
+      followUpOn: before?.followUp?.on,
+    },
+    after: {
+      leadEmailOn: updated?.leadEmail?.on,
+      teamAlertOn: updated?.teamAlert?.on,
+      whatsappOn: updated?.whatsapp?.on,
+      followUpOn: updated?.followUp?.on,
+    },
+    ip,
   });
 
   return updated;

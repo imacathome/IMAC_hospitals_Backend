@@ -18,7 +18,7 @@ export const getAutomations = async (req, res, next) => {
 
 export const updateAutomations = async (req, res, next) => {
   try {
-    const updated = await updateAutomationConfigService(req.body, req.staff?.name);
+    const updated = await updateAutomationConfigService(req.body, req.user, req.ip || "");
     return res.status(200).json({
       success: true,
       message: "Automations saved",
@@ -36,15 +36,19 @@ export const sendTestLead = async (req, res, next) => {
       Area.findOne({ status: "Published" }).sort({ order: 1 }).lean(),
     ]);
 
-    const lead = await createLeadService({
-      name: "Test Lead",
-      phone: "+91 90000 00000",
-      email: req.body?.email || "test@example.com",
-      service: firstService?.title || "Nursing care at home",
-      area: firstArea?.name || "Western Mumbai",
-      source: "Website form",
-      message: "Test from automations screen",
-    });
+    const lead = await createLeadService(
+      {
+        name: "Test Lead",
+        phone: "+91 90000 00000",
+        email: req.body?.email || "test@example.com",
+        service: firstService?.title || "Nursing care at home",
+        area: firstArea?.name || "Thane",
+        source: "Website form",
+        message: "Test from automations screen",
+      },
+      req.user,
+      req.ip || ""
+    );
 
     return res.status(201).json({
       success: true,

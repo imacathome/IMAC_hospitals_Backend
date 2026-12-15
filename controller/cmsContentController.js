@@ -34,7 +34,7 @@ const createCrudHandlers = (crudService, label) => ({
   },
   create: async (req, res, next) => {
     try {
-      const created = await crudService.create(req.body, req.staff?.name);
+      const created = await crudService.create(req.body, req.user, req.ip || "");
       return res.status(201).json({
         success: true,
         message: `${label} created`,
@@ -46,7 +46,7 @@ const createCrudHandlers = (crudService, label) => ({
   },
   update: async (req, res, next) => {
     try {
-      const updated = await crudService.update(req.params.id, req.body, req.staff?.name);
+      const updated = await crudService.update(req.params.id, req.body, req.user, req.ip || "");
       return res.status(200).json({
         success: true,
         message: `${label} updated`,
@@ -58,7 +58,7 @@ const createCrudHandlers = (crudService, label) => ({
   },
   remove: async (req, res, next) => {
     try {
-      await crudService.remove(req.params.id, req.staff?.name);
+      await crudService.remove(req.params.id, req.user, req.ip || "");
       return res.status(200).json({ success: true, message: `${label} deleted` });
     } catch (error) {
       return next(error);
@@ -100,7 +100,7 @@ export const getSettings = async (req, res, next) => {
 
 export const updateSettings = async (req, res, next) => {
   try {
-    const updated = await updateSiteSettingsService(req.body, req.staff?.name);
+    const updated = await updateSiteSettingsService(req.body, req.user, req.ip || "");
     return res.status(200).json({
       success: true,
       message: "Settings saved",

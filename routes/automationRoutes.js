@@ -5,15 +5,15 @@ import {
   sendTestLead,
   updateAutomations,
 } from "../controller/automationController.js";
-import { verifyAdminToken } from "../middlewares/authMiddleware.js";
+import { requireAccess, verifyAuthToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
-router.use(verifyAdminToken);
+router.use(verifyAuthToken);
 
-router.get("/", getAutomations);
-router.put("/", updateAutomations);
-router.post("/test-lead", sendTestLead);
-router.post("/run-followups", runFollowUps);
+router.get("/", requireAccess("automations", "read"), getAutomations);
+router.put("/", requireAccess("automations", "modify"), updateAutomations);
+router.post("/test-lead", requireAccess("automations", "write"), sendTestLead);
+router.post("/run-followups", requireAccess("automations", "modify"), runFollowUps);
 
 export default router;

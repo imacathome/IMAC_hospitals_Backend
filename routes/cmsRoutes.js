@@ -11,34 +11,44 @@ import {
   updateSettings,
   uploadMediaAsset,
 } from "../controller/cmsContentController.js";
-import { verifyAdminToken } from "../middlewares/authMiddleware.js";
+import { requireAccess, verifyAuthToken } from "../middlewares/authMiddleware.js";
 import { uploadMedia } from "../middlewares/uploadMiddleware.js";
 
 const router = express.Router();
 
-router.use(verifyAdminToken);
+router.use(verifyAuthToken);
 
-const mountCrudRoutes = (basePath, handlers) => {
-  router.get(basePath, handlers.list);
-  router.get(`${basePath}/:id`, handlers.getById);
-  router.post(basePath, handlers.create);
-  router.patch(`${basePath}/:id`, handlers.update);
-  router.delete(`${basePath}/:id`, handlers.remove);
+const mountCrudRoutes = (basePath, handlers, moduleName, { publicReadToAuthed = false } = {}) => {
+  router.get(
+    basePath,
+    publicReadToAuthed ? (req, res, next) => next() : requireAccess(moduleName, "read"),
+    handlers.list
+  );
+  router.get(`${basePath}/:id`, requireAccess(moduleName, "read"), handlers.getById);
+  router.post(basePath, requireAccess(moduleName, "write"), handlers.create);
+  router.patch(`${basePath}/:id`, requireAccess(moduleName, "modify"), handlers.update);
+  router.delete(`${basePath}/:id`, requireAccess(moduleName, "delete"), handlers.remove);
 };
 
-mountCrudRoutes("/services", serviceHandlers);
-mountCrudRoutes("/areas", areaHandlers);
-mountCrudRoutes("/pages", pageHandlers);
-mountCrudRoutes("/testimonials", testimonialHandlers);
-mountCrudRoutes("/templates", templateHandlers);
+// Services and areas are readable by any signed-in user for lead/blog dropdowns
+mountCrudRoutes("/services", serviceHandlers, "settings", { publicReadToAuthed: true });
+mountCrudRoutes("/areas", areaHandlers, "settings", { publicReadToAuthed: true });
+mountCrudRoutes("/pages", pageHandlers, "testimonials");
+mountCrudRoutes("/testimonials", testimonialHandlers, "testimonials");
+mountCrudRoutes("/templates", templateHandlers, "templates");
 
-router.get("/media", mediaHandlers.list);
-router.post("/media/upload", uploadMedia.single("file"), uploadMediaAsset);
-router.patch("/media/:id", mediaHandlers.update);
-router.delete("/media/:id", mediaHandlers.remove);
+router.get("/media", requireAccess("blog", "read"), mediaHandlers.list);
+router.post(
+  "/media/upload",
+  requireAccess("blog", "write"),
+  uploadMedia.single("file"),
+  uploadMediaAsset
+);
+router.patch("/media/:id", requireAccess("blog", "modify"), mediaHandlers.update);
+router.delete("/media/:id", requireAccess("blog", "delete"), mediaHandlers.remove);
 
-router.get("/settings", getSettings);
-router.put("/settings", updateSettings);
+router.get("/settings", requireAccess("settings", "read"), getSettings);
+router.put("/settings", requireAccess("settings", "modify"), updateSettings);
 router.get("/logs", getActivityLogs);
 
 export default router;

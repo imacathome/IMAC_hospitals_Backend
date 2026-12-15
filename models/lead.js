@@ -20,6 +20,18 @@ const activityEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const leadCommentSchema = new mongoose.Schema(
+  {
+    authorId: { type: String, required: true },
+    authorName: { type: String, required: true, trim: true },
+    authorRole: { type: String, required: true, trim: true },
+    text: { type: String, required: true, trim: true },
+    isEdited: { type: Boolean, default: false },
+    editedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
 const leadSchema = new mongoose.Schema(
   {
     ref: { type: String, required: true, unique: true, index: true },
@@ -36,6 +48,7 @@ const leadSchema = new mongoose.Schema(
     value: { type: Number, default: 0, min: 0 },
     followUpSent: { type: Boolean, default: false },
     created: { type: Date, default: Date.now, index: true },
+    comments: { type: [leadCommentSchema], default: [] },
     activity: { type: [activityEntrySchema], default: [] },
   },
   { timestamps: true }
