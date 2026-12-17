@@ -29,19 +29,37 @@ app.set("trust proxy", 1);
 
 configureCloudinary();
 
-const allowedOrigins = (
-  process.env.ALLOWED_ORIGINS ||
-  "http://localhost:3000,http://localhost:3001,http://localhost:3002, https://imac-hospitals-cms.netlify.app, https://imac-hospitals-kph3.netlify.app, https://cms.imacathome.co.in, https://imacathome.co.in"
-)
+const defaultAllowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:3002",
+  "https://imac-hospitals-cms.netlify.app",
+  "https://imac-hospitals-kph3.netlify.app",
+  "https://imac-hospitals.netlify.app",
+  "https://cms.imacathome.co.in",
+  "https://imacathome.co.in",
+  "https://www.imacathome.co.in",
+  "https://imacathome.com",
+  "https://www.imacathome.com",
+];
+
+const envAllowedOrigins = (process.env.ALLOWED_ORIGINS || "")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-app.use(helmet());
+const allowedOrigins = new Set([...defaultAllowedOrigins, ...envAllowedOrigins]);
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      const normalized = origin ? origin.trim().replace(/\/$/, "") : "";
+      if (!origin || allowedOrigins.has(normalized)) {
         return callback(null, true);
       }
       return callback(new Error("Not allowed by CORS"));
