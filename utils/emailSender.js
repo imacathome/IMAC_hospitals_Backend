@@ -11,7 +11,7 @@ const getTransporter = () => {
   if (!user || !pass) return null;
 
   transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    host: process.env.SMTP_HOST || "smtp.hostinger.com",
     port: Number(process.env.SMTP_PORT) || 465,
     secure: process.env.SMTP_SECURE !== "false",
     auth: { user, pass },
@@ -43,7 +43,7 @@ export const sendEmail = async ({ to, subject, text, html, replyTo }) => {
     subject,
     text,
     html: html || `<div style="font-family: Arial, sans-serif; white-space: pre-line;">${text || ""}</div>`,
-    replyTo,
+    replyTo: replyTo || fromEmail,
   });
 
   logger.info("Email dispatched via SMTP", { to, subject, messageId: info.messageId });
