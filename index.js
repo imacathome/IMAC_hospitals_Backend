@@ -41,6 +41,7 @@ const defaultAllowedOrigins = [
   "https://www.imacathome.co.in",
   "https://imacathome.com",
   "https://www.imacathome.com",
+  "https://dev.imacathome.co.in",
 ];
 
 const envAllowedOrigins = (process.env.ALLOWED_ORIGINS || "")
