@@ -31,6 +31,12 @@ const automationConfigSchema = new mongoose.Schema(
       hours: { type: Number, default: 24, min: 1 },
       body: { type: String, default: "" },
     },
+    exotel: {
+      autoCallOnLead: { type: Boolean, default: false },
+      agentNumber: { type: String, default: "+91 7499 786 044" },
+      callerId: { type: String, default: "02249345444" },
+      record: { type: Boolean, default: true },
+    },
   },
   { timestamps: true }
 );

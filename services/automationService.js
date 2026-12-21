@@ -3,6 +3,7 @@ import Lead from "../models/lead.js";
 import { fillTemplate } from "../utils/templateHelper.js";
 import { sendEmail } from "../utils/emailSender.js";
 import { sendWhatsAppMessage } from "../utils/whatsappSender.js";
+import { connectExotelCall, getExotelConfig } from "../utils/exotelClient.js";
 import { recordActivityLog } from "./activityLogService.js";
 import { recordAuditLog } from "./auditService.js";
 import logger from "../utils/logger.js";
@@ -33,6 +34,12 @@ const DEFAULT_AUTOMATION = {
     hours: 24,
     body: "Hi {{first_name}}, just checking in on your {{service}} enquiry. Would you like us to schedule a free assessment visit this week?",
   },
+  exotel: {
+    autoCallOnLead: false,
+    agentNumber: "+91 7499 786 044",
+    callerId: "02249345444",
+    record: true,
+  },
 };
 
 export const getAutomationConfigService = async () => {
@@ -40,13 +47,20 @@ export const getAutomationConfigService = async () => {
   if (!config) {
     config = (await AutomationConfig.create(DEFAULT_AUTOMATION)).toObject();
   }
-  return config;
+  return {
+    ...DEFAULT_AUTOMATION,
+    ...config,
+    exotel: {
+      ...DEFAULT_AUTOMATION.exotel,
+      ...(config.exotel || {}),
+    },
+  };
 };
 
 export const updateAutomationConfigService = async (payload, actor = null, ip = "") => {
   const actorName = typeof actor === "string" ? actor : actor?.name || "Admin";
   const before = await getAutomationConfigService();
-  const allowedGroups = ["leadEmail", "teamAlert", "whatsapp", "followUp"];
+  const allowedGroups = ["leadEmail", "teamAlert", "whatsapp", "followUp", "exotel"];
   const update = {};
   for (const group of allowedGroups) {
     if (payload[group] && typeof payload[group] === "object") {
@@ -93,7 +107,7 @@ export const updateAutomationConfigService = async (payload, actor = null, ip = 
 /**
  * Execute enabled welcome/alert automations for a newly created lead.
  */
-export const runLeadAutomationsService = async (leadDoc) => {
+export const runLeadAutomationsService = async (leadDoc, options = {}) => {
   const config = await getAutomationConfigService();
   const baseTime = leadDoc.created ? new Date(leadDoc.created).getTime() : Date.now();
   const stamp = (offsetMs) => new Date(baseTime + offsetMs);
@@ -167,6 +181,49 @@ export const runLeadAutomationsService = async (leadDoc) => {
     } catch (error) {
       logger.error("Team alert email failed", { ref: leadDoc.ref, error: error.message });
     }
+  }
+
+  if (!options.skipExotelAutoCall && config.exotel?.autoCallOnLead && leadDoc.phone) {
+    const exoCfg = getExotelConfig();
+    const agentNumber = config.exotel.agentNumber || exoCfg.agentNumber;
+    const callerId = config.exotel.callerId || exoCfg.callerId;
+    const callRes = await connectExotelCall({
+      from: agentNumber,
+      to: leadDoc.phone,
+      callerId,
+      record: config.exotel.record !== false,
+      customField: leadDoc.ref,
+    });
+
+    leadDoc.calls = leadDoc.calls || [];
+    leadDoc.calls.push({
+      callSid: callRes.callSid || "",
+      direction: "outbound-api",
+      status: callRes.success ? callRes.status || "initiated" : "failed",
+      from: agentNumber || "",
+      to: leadDoc.phone,
+      callerId: callerId || "",
+      initiatedBy: "Auto-Call Rule",
+      startedAt: new Date(),
+    });
+
+    newActivityEntries.push({
+      t: stamp(4000),
+      k: "call",
+      x: callRes.success
+        ? `Auto Exotel call initiated to ${leadDoc.phone}`
+        : `Auto Exotel call failed (${callRes.error})`,
+    });
+
+    await recordActivityLog({
+      t: stamp(4000),
+      k: "call",
+      x: callRes.success
+        ? `Auto Exotel call → ${leadDoc.name} (${leadDoc.phone})`
+        : `Auto Exotel call failed → ${leadDoc.ref}`,
+      leadRef: leadDoc.ref,
+      actor: "Exotel",
+    });
   }
 
   if (newActivityEntries.length > 0) {

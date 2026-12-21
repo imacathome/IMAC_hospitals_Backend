@@ -14,8 +14,28 @@ export const LEAD_STATUSES = ["New", "Contacted", "Qualified", "Converted", "Los
 const activityEntrySchema = new mongoose.Schema(
   {
     t: { type: Date, default: Date.now },
-    k: { type: String, enum: ["in", "em", "wa", "al", "st", "nt"], required: true },
+    k: { type: String, enum: ["in", "em", "wa", "al", "st", "nt", "call"], required: true },
     x: { type: String, required: true, trim: true },
+  },
+  { _id: false }
+);
+
+const callLogSchema = new mongoose.Schema(
+  {
+    callSid: { type: String, trim: true, index: true },
+    direction: {
+      type: String,
+      enum: ["outbound-api", "inbound", "missed"],
+      default: "outbound-api",
+    },
+    status: { type: String, trim: true, default: "initiated" },
+    from: { type: String, trim: true, default: "" },
+    to: { type: String, trim: true, default: "" },
+    callerId: { type: String, trim: true, default: "" },
+    duration: { type: Number, default: 0 },
+    recordingUrl: { type: String, trim: true, default: "" },
+    initiatedBy: { type: String, trim: true, default: "Website" },
+    startedAt: { type: Date, default: Date.now },
   },
   { _id: false }
 );
@@ -49,6 +69,7 @@ const leadSchema = new mongoose.Schema(
     followUpSent: { type: Boolean, default: false },
     created: { type: Date, default: Date.now, index: true },
     comments: { type: [leadCommentSchema], default: [] },
+    calls: { type: [callLogSchema], default: [] },
     activity: { type: [activityEntrySchema], default: [] },
   },
   { timestamps: true }

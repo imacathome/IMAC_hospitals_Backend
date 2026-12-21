@@ -1,6 +1,12 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { createPublicLead } from "../controller/leadController.js";
+import {
+  exotelIncomingWebhook,
+  exotelStatusWebhook,
+  getPublicExotelMeta,
+  triggerWebsiteCallLead,
+} from "../controller/exotelController.js";
 import { getPublicBlogBySlug, listPublicBlogs } from "../controller/blogController.js";
 import {
   getPublicAreaBySlug,
@@ -35,5 +41,13 @@ router.get("/blogs/:slug", getPublicBlogBySlug);
 
 /* Public lead capture (CallbackForm, BookingBar, Contact, WebsitePreview) */
 router.post("/leads", leadFormLimiter, createPublicLead);
+
+/* Exotel Click-to-Call & Webhooks */
+router.get("/exotel/meta", getPublicExotelMeta);
+router.post("/exotel/click-to-call", leadFormLimiter, triggerWebsiteCallLead);
+router.get("/exotel/webhook/incoming", exotelIncomingWebhook);
+router.post("/exotel/webhook/incoming", exotelIncomingWebhook);
+router.get("/exotel/webhook/status", exotelStatusWebhook);
+router.post("/exotel/webhook/status", exotelStatusWebhook);
 
 export default router;

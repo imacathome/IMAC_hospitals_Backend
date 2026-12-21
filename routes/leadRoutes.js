@@ -15,6 +15,7 @@ import {
   updateLead,
   updateLeadComment,
 } from "../controller/leadController.js";
+import { initiateCallToLead } from "../controller/exotelController.js";
 import { requireAccess, verifyAuthToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
@@ -47,5 +48,6 @@ router.delete("/:id/comments/:commentId", requireAccess("leads", "delete"), dele
 
 router.post("/:id/email", requireAccess("leads", "modify"), sendEmailToLead);
 router.post("/:id/whatsapp", requireAccess("leads", "modify"), sendWhatsAppToLead);
+router.post("/:id/call", requireAccess("leads", "modify"), initiateCallToLead);
 
 export default router;
