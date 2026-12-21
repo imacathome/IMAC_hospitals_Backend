@@ -13,6 +13,19 @@ export const configureCloudinary = () => {
     });
     return true;
   }
+
+  if (process.env.CLOUDINARY_URL) {
+    const match = process.env.CLOUDINARY_URL.match(/^cloudinary:\/\/([^:]+):([^@]+)@(.+)$/i);
+    if (match) {
+      cloudinary.config({
+        api_key: match[1],
+        api_secret: match[2],
+        cloud_name: match[3],
+      });
+      return true;
+    }
+  }
+
   return false;
 };
 
