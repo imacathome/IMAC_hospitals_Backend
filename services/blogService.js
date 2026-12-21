@@ -198,6 +198,18 @@ const resolveSlug = async (rawSlug, title, excludeId = null) => {
   }
 };
 
+const FEMALE_NAME_REGEX =
+  /\b(priya|ananya|meenakshi|neha|sneha|pooja|kavita|kavya|sunita|asha|divya|shreya|nisha|ritu|sonal|aditi|swati|radha|meera|anita|geeta|lata|sita|naina|anjali|rashmi|bhavna|shilpa|pallavi|deepika|jyoti|komal|lakshmi|madhu|mamta|manisha|maya|padma|preeti|rani|rekha|roshni|ruchi|sakshi|sarika|seema|shikha|shobha|simran|smriti|sonali|sonia|suman|sujata|sushma|tanvi|vandana|varsha|vidya|aparna|mrs|ms|miss)\b/i;
+
+const resolveDefaultAuthorAvatar = (authorName = "", currentAvatar = "") => {
+  if (currentAvatar && String(currentAvatar).trim()) {
+    return String(currentAvatar).trim();
+  }
+  return FEMALE_NAME_REGEX.test(String(authorName || ""))
+    ? "/images/avatars/avatar-female.svg"
+    : "/images/avatars/avatar-male.svg";
+};
+
 export const uploadBlogCoverService = async ({ file, alt = "", title = "" }, actor = "Editorial") => {
   if (!file) {
     throw new ApiError(400, "Cover image file is required");
@@ -261,6 +273,14 @@ export const createBlogPostService = async (payload, actor = null, ip = "") => {
       ? payload.tableOfContents
       : contentSections.map((s) => ({ id: s.id, title: s.heading }));
 
+  const resolvedAuthorName = payload.authorProfile?.name || payload.author || actorName;
+  const resolvedAuthorProfile = {
+    name: resolvedAuthorName,
+    role: payload.authorProfile?.role || "Home Healthcare Editorial",
+    avatar: resolveDefaultAuthorAvatar(resolvedAuthorName, payload.authorProfile?.avatar),
+    bio: payload.authorProfile?.bio || "",
+  };
+
   const post = await BlogPost.create({
     ...payload,
     cat,
@@ -269,7 +289,8 @@ export const createBlogPostService = async (payload, actor = null, ip = "") => {
     date,
     publishDate: payload.publishDate || formatDisplayDate(date),
     status: resolvedStatus,
-    author: payload.author || actorName,
+    author: resolvedAuthorName,
+    authorProfile: resolvedAuthorProfile,
     readTime: payload.readTime || estimateReadTime({ ...payload, contentSections }),
     contentSections,
     tableOfContents,
@@ -335,6 +356,14 @@ export const updateBlogPostService = async (id, payload, actor = null, ip = "") 
     nextToc = nextSections.map((s) => ({ id: s.id, title: s.heading }));
   }
 
+  const mergedAuthorProfile = {
+    ...(existing.authorProfile?.toObject?.() || existing.authorProfile || {}),
+    ...(payload.authorProfile || {}),
+  };
+  const nextAuthorName = mergedAuthorProfile.name || payload.author || existing.author || actorName;
+  mergedAuthorProfile.name = nextAuthorName;
+  mergedAuthorProfile.avatar = resolveDefaultAuthorAvatar(nextAuthorName, mergedAuthorProfile.avatar);
+
   const updated = await BlogPost.findByIdAndUpdate(
     id,
     {
@@ -347,6 +376,8 @@ export const updateBlogPostService = async (id, payload, actor = null, ip = "") 
         publishDate: payload.publishDate ?? (existing.publishDate || formatDisplayDate(nextDate)),
         updatedDate: payload.updatedDate ?? formatDisplayDate(today),
         status: nextStatus,
+        author: payload.author ?? nextAuthorName,
+        authorProfile: mergedAuthorProfile,
         contentSections: nextSections,
         tableOfContents: nextToc,
         readTime: payload.readTime || estimateReadTime({ body: nextBody, contentSections: nextSections }),
