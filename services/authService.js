@@ -121,15 +121,15 @@ const sendWelcomeCredentialsEmail = async ({ user, temporaryPassword, isReset = 
   const cmsUrl = process.env.CMS_URL || "https://imac-hospitals-cms.netlify.app";
   const permSummary = formatPermissionSummary(user);
   const subject = isReset
-    ? "Your IMAC At Home Console password has been reset"
-    : "Welcome to IMAC At Home Console — Your Login Credentials";
+    ? "Your IMAC AT HOME Console password has been reset"
+    : "Welcome to IMAC AT HOME Console — Your Login Credentials";
 
   const text = [
     `Hi ${user.name},`,
     "",
     isReset
-      ? "Your IMAC At Home Console password has been reset by the Super User."
-      : "Your IMAC At Home Console account has been created by the Super User.",
+      ? "Your IMAC AT HOME Console password has been reset by the Super User."
+      : "Your IMAC AT HOME Console account has been created by the Super User.",
     "",
     `Sign-in URL: ${cmsUrl}/signin`,
     `Email: ${user.email}`,
@@ -140,20 +140,20 @@ const sendWelcomeCredentialsEmail = async ({ user, temporaryPassword, isReset = 
     "For security, please sign in and change your password immediately using the Change Password option (enter this temporary password as your old password).",
     "",
     "Regards,",
-    "IMAC At Home Admin Team",
+    "IMAC AT HOME",
   ].join("\n");
 
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: auto; color: #1f2937; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden;">
       <div style="background: #2F4164; color: #fff; padding: 18px 24px;">
-        <h2 style="margin: 0; font-size: 18px;">IMAC At Home Console</h2>
+        <h2 style="margin: 0; font-size: 18px;">IMAC AT HOME Console</h2>
       </div>
       <div style="padding: 24px; line-height: 1.6;">
         <p>Hi <strong>${user.name}</strong>,</p>
         <p>${
           isReset
-            ? "Your IMAC At Home Console password has been reset by the Super User."
-            : "Your IMAC At Home Console account has been created by the Super User."
+            ? "Your IMAC AT HOME Console password has been reset by the Super User."
+            : "Your IMAC AT HOME Console account has been created by the Super User."
         }</p>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin: 16px 0;">
           <div><strong>Sign-in URL:</strong> <a href="${cmsUrl}/signin">${cmsUrl}/signin</a></div>

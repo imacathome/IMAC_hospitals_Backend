@@ -1,7 +1,7 @@
 {
   "name": "imac-backend",
   "version": "1.0.0",
-  "description": "ES6 Node.js / Express / MongoDB backend for IMAC At Home public website and IMAC-CMS admin console",
+  "description": "ES6 Node.js / Express / MongoDB backend for IMAC AT HOME public website and IMAC-CMS admin console",
   "main": "index.js",
   "type": "module",
   "scripts": {

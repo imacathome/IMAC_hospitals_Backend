@@ -25,7 +25,7 @@ const getTransporter = () => {
  */
 export const sendEmail = async ({ to, subject, text, html, replyTo }) => {
   const smtp = getTransporter();
-  const fromName = process.env.SMTP_FROM_NAME || "IMAC At Home";
+  const fromName = process.env.SMTP_FROM_NAME || "IMAC AT HOME";
   const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER || "info@imacathome.co.in";
 
   if (!smtp) {

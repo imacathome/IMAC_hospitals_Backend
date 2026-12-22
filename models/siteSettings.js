@@ -13,10 +13,10 @@ const navItemSchema = new mongoose.Schema(
 const siteSettingsSchema = new mongoose.Schema(
   {
     key: { type: String, default: "default", unique: true },
-    siteTitle: { type: String, default: "IMAC At Home" },
+    siteTitle: { type: String, default: "IMAC AT HOME" },
     domain: { type: String, default: "imacathome.co.in" },
     inbox: { type: String, default: "info@imacathome.co.in" },
-    phone: { type: String, default: "+91 7499 786 044" },
+    phone: { type: String, default: "02249345444" },
     wa: { type: String, default: "+91 7499 786 044" },
     hours: { type: String, default: "8 am – 10 pm, all days" },
     address: {

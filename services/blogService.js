@@ -227,7 +227,7 @@ export const uploadBlogCoverService = async ({ file, alt = "", title = "" }, act
     url: uploaded.secure_url,
     publicId: uploaded.public_id,
     folder: "Blog",
-    alt: alt || title || "IMAC At Home blog cover image",
+    alt: alt || title || "IMAC AT HOME blog cover image",
     dimensions:
       uploaded.width && uploaded.height ? `${uploaded.width} × ${uploaded.height}` : "",
     size: `${Math.max(1, Math.round((uploaded.bytes || file.size) / 1024))} KB`,

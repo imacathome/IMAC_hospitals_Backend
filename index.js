@@ -87,7 +87,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
-    service: "IMAC At Home Backend API",
+    service: "IMAC AT HOME",
     status: "running",
   });
 });

@@ -1,5 +1,4 @@
 import Lead from "../models/lead.js";
-import SiteSettings from "../models/siteSettings.js";
 import { ApiError } from "../utils/apiError.js";
 import {
   connectExotelCall,
@@ -45,8 +44,7 @@ const resolveCoordinatorPhone = async (overrideAgent = "") => {
   if (process.env.EXOTEL_AGENT_NUMBER) {
     return process.env.EXOTEL_AGENT_NUMBER;
   }
-  const settings = await SiteSettings.findOne({ key: "default" }).lean();
-  return settings?.phone || "+91 7499 786 044";
+  return process.env.EXOTEL_AGENT_NUMBER || "917499786044";
 };
 
 const findLeadByPhoneTail = async (phone, { recentHours = 0 } = {}) => {

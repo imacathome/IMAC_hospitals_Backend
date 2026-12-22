@@ -219,7 +219,7 @@ export const updateSiteSettingsService = async (payload, actor = null, ip = "") 
 };
 
 /**
- * Aggregated bootstrap payload for the public IMAC At Home website.
+ * Aggregated bootstrap payload for the public IMAC AT HOME website.
  */
 export const getPublicSiteBootstrapService = async () => {
   const today = new Date().toISOString().slice(0, 10);
