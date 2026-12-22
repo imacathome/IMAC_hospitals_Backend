@@ -106,6 +106,9 @@ export const triggerWebsiteCallLeadService = async (payload = {}, ip = "") => {
     if (cleanName && /^Call Request|^Quick Callback|^Website Enquiry/i.test(lead.name)) {
       lead.name = cleanName;
     }
+    if (payload.email && !lead.email) {
+      lead.email = String(payload.email).trim().toLowerCase();
+    }
     if (payload.service && !lead.service) lead.service = cleanService;
     if (payload.area && !lead.area) lead.area = cleanArea;
     lead.activity.push({ t: now, k: "call", x: "Visitor requested another Call Us connection" });
