@@ -12,7 +12,7 @@ const automationConfigSchema = new mongoose.Schema(
     teamAlert: {
       on: { type: Boolean, default: true },
       to: { type: String, default: "info@imacathome.co.in, imacatyourhome@gmail.com" },
-      subject: { type: String, default: "New lead {{ref}}: {{service}} · {{area}}" },
+      subject: { type: String, default: "New lead: {{service}} · {{area}}" },
       body: { type: String, default: "" },
     },
     whatsapp: {

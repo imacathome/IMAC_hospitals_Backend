@@ -19,8 +19,8 @@ const DEFAULT_AUTOMATION = {
   teamAlert: {
     on: true,
     to: "info@imacathome.co.in, imacatyourhome@gmail.com",
-    subject: "New lead {{ref}}: {{service}} · {{area}}",
-    body: "Name: {{name}}\nPhone: {{phone}}\nEmail: {{email}}\nService: {{service}}\nArea: {{area}}\nSource: {{source}}\nMessage: {{message}}\n\nOpen in dashboard: /leads#{{ref}}",
+    subject: "New lead: {{service}} · {{area}}",
+    body: "Name: {{name}}\nPhone: {{phone}}\nEmail: {{email}}\nService: {{service}}\nArea: {{area}}\nSource: {{source}}\nMessage: {{message}}",
   },
   whatsapp: {
     on: true,
