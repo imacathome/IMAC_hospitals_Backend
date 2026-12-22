@@ -15,7 +15,7 @@ import {
   updateLead,
   updateLeadComment,
 } from "../controller/leadController.js";
-import { initiateCallToLead } from "../controller/exotelController.js";
+import { initiateCallToLead, syncExotelCalls } from "../controller/exotelController.js";
 import { requireAccess, verifyAuthToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
@@ -23,6 +23,7 @@ const router = express.Router();
 router.use(verifyAuthToken);
 
 router.get("/", requireAccess("leads", "read"), listLeads);
+router.post("/exotel/sync", requireAccess("leads", "read"), syncExotelCalls);
 router.post("/", requireAccess("leads", "write"), createAdminLead);
 router.get("/export", requireAccess("leads", "read"), (req, res, next) => {
   if (req.user.role === "employee" && req.user.permissions?.commentsOnly) {

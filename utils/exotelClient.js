@@ -29,6 +29,12 @@ export const getExotelConfig = () => {
   const callerId = process.env.EXOTEL_CALLER_ID || "";
   const agentNumber = process.env.EXOTEL_AGENT_NUMBER || "";
   const publicApiUrl = (process.env.PUBLIC_API_URL || "").replace(/\/$/, "");
+  const internalNumbers = (
+    process.env.EXOTEL_INTERNAL_NUMBERS || "02249345444,08591986462,08591986464,917499786044"
+  )
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
 
   return {
     accountSid,
@@ -37,6 +43,7 @@ export const getExotelConfig = () => {
     subdomain,
     callerId,
     agentNumber,
+    internalNumbers,
     publicApiUrl,
     configured: Boolean(accountSid && apiKey && apiToken && callerId),
   };
@@ -142,5 +149,30 @@ export const connectExotelCall = async ({
       simulated: false,
       error: detail || "Exotel call request failed",
     };
+  }
+};
+
+/**
+ * Fetch recent calls from Exotel API so inbound/missed/outbound calls are always captured
+ * even if Exotel App Bazar Passthru webhooks are not configured.
+ */
+export const fetchRecentExotelCalls = async ({ pageSize = 25 } = {}) => {
+  const cfg = getExotelConfig();
+  if (!cfg.configured) return [];
+
+  const auth = Buffer.from(`${cfg.apiKey}:${cfg.apiToken}`).toString("base64");
+  const url = `https://${cfg.subdomain}/v1/Accounts/${cfg.accountSid}/Calls.json?PageSize=${Number(pageSize) || 25}&SortBy=DateCreated:desc`;
+
+  try {
+    const response = await axios.get(url, {
+      headers: { Authorization: `Basic ${auth}` },
+      timeout: 12000,
+    });
+    return Array.isArray(response.data?.Calls) ? response.data.Calls : [];
+  } catch (error) {
+    logger.warn("Failed to fetch Exotel Calls.json", {
+      error: error.response?.data?.RestException?.Message || error.message,
+    });
+    return [];
   }
 };

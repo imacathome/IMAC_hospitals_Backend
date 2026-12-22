@@ -3,6 +3,7 @@ import SiteSettings from "../models/siteSettings.js";
 import { ApiError } from "../utils/apiError.js";
 import {
   connectExotelCall,
+  fetchRecentExotelCalls,
   getExotelConfig,
   getPhoneTail10,
 } from "../utils/exotelClient.js";
@@ -259,6 +260,48 @@ export const initiateCallToLeadService = async (leadId, payload = {}, actor = nu
   };
 };
 
+const buildInternalTails = (exotelCfg, agentPhone) => {
+  const list = [
+    ...(exotelCfg.internalNumbers || []),
+    exotelCfg.callerId,
+    exotelCfg.agentNumber,
+    agentPhone,
+  ];
+  return new Set(list.map((n) => getPhoneTail10(n)).filter((t) => t.length >= 7));
+};
+
+const resolveExternalPhoneFromCall = ({ from, to, direction, internalTails }) => {
+  const fromTail = getPhoneTail10(from);
+  const toTail = getPhoneTail10(to);
+  const dir = String(direction || "").toLowerCase();
+
+  if (dir === "inbound") {
+    if (fromTail && !internalTails.has(fromTail)) return from;
+    if (toTail && !internalTails.has(toTail)) return to;
+    return "";
+  }
+
+  if (dir.startsWith("outbound")) {
+    if (toTail && !internalTails.has(toTail)) return to;
+    if (fromTail && !internalTails.has(fromTail)) return from;
+    return "";
+  }
+
+  if (fromTail && !internalTails.has(fromTail)) return from;
+  if (toTail && !internalTails.has(toTail)) return to;
+  return "";
+};
+
+const parseExotelIstDate = (raw = "") => {
+  const str = String(raw || "").trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(str)) {
+    const parsed = new Date(`${str.replace(" ", "T")}+05:30`);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  const fallback = str ? new Date(str) : new Date();
+  return Number.isNaN(fallback.getTime()) ? new Date() : fallback;
+};
+
 /**
  * Handle Exotel Passthru (incoming/missed calls) and StatusCallback webhooks.
  */
@@ -282,12 +325,11 @@ export const handleExotelWebhookService = async (rawPayload = {}, mode = "status
   // Determine which side is the external caller/lead vs our ExoPhone / agent
   const exotelCfg = getExotelConfig();
   const agentPhone = await resolveCoordinatorPhone();
-  const exoTail = getPhoneTail10(exotelCfg.callerId);
-  const agentTail = getPhoneTail10(agentPhone);
+  const internalTails = buildInternalTails(exotelCfg, agentPhone);
 
   let lead = null;
 
-  if (customField) {
+  if (customField && customField !== "N/A") {
     if (/^IMC-\d+/i.test(customField)) {
       lead = await Lead.findOne({ ref: customField.toUpperCase() });
     } else if (/^[a-f\d]{24}$/i.test(customField)) {
@@ -299,14 +341,12 @@ export const handleExotelWebhookService = async (rawPayload = {}, mode = "status
     lead = await Lead.findOne({ "calls.callSid": callSid });
   }
 
-  const fromTail = getPhoneTail10(rawFrom);
-  const toTail = getPhoneTail10(rawTo);
-  const externalPhone =
-    fromTail && fromTail !== exoTail && fromTail !== agentTail
-      ? rawFrom
-      : toTail && toTail !== exoTail && toTail !== agentTail
-        ? rawTo
-        : rawFrom || rawTo;
+  const externalPhone = resolveExternalPhoneFromCall({
+    from: rawFrom,
+    to: rawTo,
+    direction: directionRaw || (mode === "incoming" ? "inbound" : ""),
+    internalTails,
+  });
 
   if (!lead && externalPhone) {
     lead = await findLeadByPhoneTail(externalPhone);
@@ -423,4 +463,200 @@ export const handleExotelWebhookService = async (rawPayload = {}, mode = "status
     callSid,
     status: rawStatus,
   };
+};
+
+let lastSyncAt = 0;
+let activeSyncPromise = null;
+
+/**
+ * Poll Exotel Calls.json and upsert callers as CRM leads (idempotent by CallSid).
+ */
+export const syncExotelCallsService = async ({
+  pageSize = 25,
+  triggerAutomations = true,
+  force = false,
+} = {}) => {
+  const nowMs = Date.now();
+  if (!force && nowMs - lastSyncAt < 15000 && !activeSyncPromise) {
+    return { skipped: true, reason: "throttled" };
+  }
+  if (activeSyncPromise) {
+    return activeSyncPromise;
+  }
+
+  activeSyncPromise = (async () => {
+    try {
+      const exotelCfg = getExotelConfig();
+      if (!exotelCfg.configured) {
+        return { synced: 0, created: 0, updated: 0, skipped: true };
+      }
+
+      const rawCalls = await fetchRecentExotelCalls({ pageSize });
+      if (!rawCalls.length) {
+        lastSyncAt = Date.now();
+        return { synced: 0, created: 0, updated: 0 };
+      }
+
+      const agentPhone = await resolveCoordinatorPhone();
+      const internalTails = buildInternalTails(exotelCfg, agentPhone);
+      const defaultOwner = getAdminConfig().name;
+
+      // Oldest first so leads and call timelines stay chronological
+      const calls = [...rawCalls].sort((a, b) =>
+        String(a.DateCreated || "").localeCompare(String(b.DateCreated || ""))
+      );
+
+      let created = 0;
+      let updated = 0;
+
+      for (const call of calls) {
+        const callSid = String(call.Sid || "").trim();
+        if (!callSid) continue;
+
+        const directionRaw = String(call.Direction || "").toLowerCase();
+        const rawStatus = String(call.Status || "completed").trim().toLowerCase();
+        const duration = Number(call.Duration || 0) || 0;
+        const recordingUrl = String(call.RecordingUrl || "").trim();
+        const callDate = parseExotelIstDate(call.StartTime || call.DateCreated);
+
+        const clientPhone = resolveExternalPhoneFromCall({
+          from: call.From,
+          to: call.To,
+          direction: directionRaw,
+          internalTails,
+        });
+        if (!clientPhone) continue;
+
+        let lead = await Lead.findOne({ "calls.callSid": callSid });
+        if (lead) {
+          const entry = lead.calls.find((c) => c.callSid === callSid);
+          const changed =
+            entry &&
+            (entry.status !== rawStatus ||
+              (duration > 0 && entry.duration !== duration) ||
+              (recordingUrl && entry.recordingUrl !== recordingUrl));
+
+          if (!changed) continue;
+
+          entry.status = rawStatus || entry.status;
+          if (duration > 0) entry.duration = duration;
+          if (recordingUrl) entry.recordingUrl = recordingUrl;
+          lead.activity.push({
+            t: new Date(),
+            k: "call",
+            x: [
+              `Exotel call ${rawStatus}`,
+              duration > 0 ? `${duration}s` : "",
+              recordingUrl ? "(recording saved)" : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          });
+          await lead.save();
+          updated += 1;
+          continue;
+        }
+
+        const tail = getPhoneTail10(clientPhone);
+        const formattedPhone = formatPhoneDisplay(clientPhone);
+        const isInbound = directionRaw === "inbound";
+        const normalizedDirection =
+          rawStatus === "no-answer" || rawStatus === "missed" || rawStatus === "incomplete"
+            ? "missed"
+            : isInbound
+              ? "inbound"
+              : "outbound-api";
+
+        lead = await findLeadByPhoneTail(clientPhone);
+        let isNewLead = false;
+
+        if (!lead) {
+          const nextNum = await getNextLeadNumber();
+          lead = await Lead.create({
+            ref: `IMC-${nextNum}`,
+            name: `Phone Caller (${tail.slice(-4) || formattedPhone})`,
+            phone: formattedPhone,
+            service: "Nursing care at home",
+            area: "Mumbai",
+            source: "Phone call",
+            status: "New",
+            owner: defaultOwner,
+            created: callDate,
+            message: `${isInbound ? "Inbound" : "Outbound"} call on Exotel ${exotelCfg.callerId || ""} (${rawStatus}${duration > 0 ? `, ${duration}s` : ""})`.trim(),
+            activity: [
+              {
+                t: callDate,
+                k: "in",
+                x: `Lead captured from Exotel ${isInbound ? "inbound" : "outbound"} call (${formattedPhone})`,
+              },
+            ],
+          });
+          isNewLead = true;
+          created += 1;
+        } else {
+          updated += 1;
+        }
+
+        lead.calls = lead.calls || [];
+        lead.calls.push({
+          callSid,
+          direction: normalizedDirection,
+          status: rawStatus,
+          from: String(call.From || ""),
+          to: String(call.To || ""),
+          callerId: String(call.PhoneNumber || exotelCfg.callerId || ""),
+          duration,
+          recordingUrl,
+          initiatedBy: isInbound ? "Inbound Caller" : "Exotel Dial",
+          startedAt: callDate,
+        });
+
+        lead.activity.push({
+          t: callDate,
+          k: "call",
+          x: [
+            `Exotel ${isInbound ? "inbound" : "outbound"} call (${rawStatus})`,
+            duration > 0 ? `${duration}s` : "",
+            recordingUrl ? "(recording saved)" : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        });
+        await lead.save();
+
+        await recordActivityLog({
+          t: callDate,
+          k: "call",
+          x: `${isInbound ? "Inbound" : "Outbound"} Exotel call (${rawStatus}) — ${lead.name} (${lead.ref})`,
+          leadRef: lead.ref,
+          actor: "Exotel",
+        });
+
+        if (isNewLead && triggerAutomations && Date.now() - callDate.getTime() < 5 * 60 * 1000) {
+          await runLeadAutomationsService(lead, { skipExotelAutoCall: true });
+        }
+      }
+
+      lastSyncAt = Date.now();
+      return { synced: calls.length, created, updated };
+    } catch (error) {
+      logger.warn("Exotel background sync failed", { error: error.message });
+      return { synced: 0, created: 0, updated: 0, error: error.message };
+    } finally {
+      activeSyncPromise = null;
+    }
+  })();
+
+  return activeSyncPromise;
+};
+
+let syncTimer = null;
+
+export const startExotelSyncScheduler = () => {
+  if (syncTimer) return;
+  // Initial backfill (no email/WhatsApp spam for historical calls)
+  syncExotelCallsService({ pageSize: 25, triggerAutomations: false, force: true }).catch(() => null);
+  syncTimer = setInterval(() => {
+    syncExotelCallsService({ pageSize: 25, triggerAutomations: true }).catch(() => null);
+  }, 30000);
 };

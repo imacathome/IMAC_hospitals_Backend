@@ -22,6 +22,7 @@ import cmsRoutes from "./routes/cmsRoutes.js";
 import automationRoutes from "./routes/automationRoutes.js";
 import auditRoutes from "./routes/auditRoutes.js";
 import { ensureSuperUserExists } from "./services/authService.js";
+import { startExotelSyncScheduler } from "./services/exotelService.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -127,6 +128,7 @@ const startServer = async () => {
   try {
     await connectDB();
     await ensureSuperUserExists();
+    startExotelSyncScheduler();
     server.listen(PORT, () => {
       logger.info(`IMAC-Backend listening on http://localhost:${PORT}`);
     });

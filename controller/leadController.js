@@ -14,6 +14,7 @@ import {
   updateLeadCommentService,
   updateLeadService,
 } from "../services/leadService.js";
+import { syncExotelCallsService } from "../services/exotelService.js";
 
 export const createPublicLead = async (req, res, next) => {
   try {
@@ -55,6 +56,10 @@ export const createAdminLead = async (req, res, next) => {
 
 export const listLeads = async (req, res, next) => {
   try {
+    await Promise.race([
+      syncExotelCallsService({ pageSize: 25, triggerAutomations: false }),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]).catch(() => null);
     const data = await listLeadsService(req.query, req.user);
     return res.status(200).json({
       success: true,

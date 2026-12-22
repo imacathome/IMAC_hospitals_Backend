@@ -1,6 +1,7 @@
 import {
   handleExotelWebhookService,
   initiateCallToLeadService,
+  syncExotelCallsService,
   triggerWebsiteCallLeadService,
 } from "../services/exotelService.js";
 import { getExotelConfig } from "../utils/exotelClient.js";
@@ -72,4 +73,21 @@ export const getPublicExotelMeta = async (req, res) => {
       callerId: cfg.callerId,
     },
   });
+};
+
+export const syncExotelCalls = async (req, res, next) => {
+  try {
+    const result = await syncExotelCallsService({
+      pageSize: Number(req.body?.pageSize) || 25,
+      triggerAutomations: false,
+      force: true,
+    });
+    return res.status(200).json({
+      success: true,
+      message: `Exotel sync complete (${result.created || 0} new, ${result.updated || 0} updated)`,
+      response: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
 };
