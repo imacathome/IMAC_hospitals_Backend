@@ -60,7 +60,7 @@ const leadSchema = new mongoose.Schema(
     email: { type: String, lowercase: true, trim: true, default: "" },
     service: { type: String, trim: true, default: "Nursing care at home" },
     area: { type: String, trim: true, default: "Mumbai" },
-    source: { type: String, enum: LEAD_SOURCES, default: "Website form" },
+    source: { type: String, trim: true, default: "Website form" },
     status: { type: String, enum: LEAD_STATUSES, default: "New", index: true },
     owner: { type: String, trim: true, default: "Kshitij N." },
     message: { type: String, trim: true, default: "" },
