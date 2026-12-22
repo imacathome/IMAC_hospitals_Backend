@@ -28,7 +28,7 @@ export const createPublicLead = async (req, res, next) => {
     );
     return res.status(201).json({
       success: true,
-      message: `Thank you. Your reference is ${lead.ref}. We'll call you shortly.`,
+      message: `Thank you. We've received your request and will call you shortly.`,
       response: {
         ref: lead.ref,
         service: lead.service,

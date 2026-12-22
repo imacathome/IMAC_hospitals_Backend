@@ -14,7 +14,7 @@ const DEFAULT_AUTOMATION = {
     on: true,
     delay: 0,
     subject: "We've received your request, {{first_name}}",
-    body: "Hi {{first_name}},\n\nThank you for contacting IMAC AT HOME about {{service}} in {{area}}. Your reference number is {{ref}}.\n\nA care coordinator will call you on {{phone}} within 30 minutes (8 am to 10 pm). For anything urgent, call 02249345444.\n\nWarm regards,\nIMAC AT HOME",
+    body: "Hi {{first_name}},\n\nThank you for contacting IMAC AT HOME about {{service}} in {{area}}.\n\nA care coordinator will call you on {{phone}} within 30 minutes (8 am to 10 pm). For anything urgent, call 02249345444.\n\nWarm regards,\nIMAC AT HOME",
   },
   teamAlert: {
     on: true,
@@ -27,7 +27,7 @@ const DEFAULT_AUTOMATION = {
     provider: "Interakt",
     apiKey: "",
     template: "lead_welcome_v1",
-    body: "Hello {{first_name}}, thank you for reaching out to IMAC AT HOME for {{service}}. Your ref is {{ref}}. Our care coordinator will call you shortly. Reply here anytime.",
+    body: "Hello {{first_name}}, thank you for reaching out to IMAC AT HOME for {{service}}. Our care coordinator will call you shortly. Reply here anytime.",
   },
   followUp: {
     on: false,

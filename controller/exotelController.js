@@ -10,8 +10,8 @@ export const triggerWebsiteCallLead = async (req, res, next) => {
   try {
     const result = await triggerWebsiteCallLeadService(req.body, req.ip || "");
     const message = result.callTriggered
-      ? `Connecting your call now! Reference: ${result.ref}. Our care coordinator's phone will ring in a few seconds.`
-      : `Thank you! Reference: ${result.ref}. We saved your number and a care coordinator will call you shortly.`;
+      ? `Connecting your call now! Our care coordinator's phone will ring in a few seconds.`
+      : `Thank you! We saved your number and a care coordinator will call you shortly.`;
 
     return res.status(201).json({
       success: true,
