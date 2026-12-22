@@ -73,9 +73,7 @@ export const triggerWebsiteCallLeadService = async (payload = {}, ip = "") => {
   const cleanName = String(payload.name || "").trim();
   const cleanService = String(payload.service || "").trim() || "Nursing care at home";
   const cleanArea = String(payload.area || "").trim() || "Mumbai";
-  const cleanMessage =
-    String(payload.message || "").trim() ||
-    `Requested instant Exotel callback via ${payload.trigger || "Website Call Us"}`;
+  const cleanMessage = String(payload.message || "").trim();
 
   let lead = await findLeadByPhoneTail(rawPhone, { recentHours: 2 });
   let isNewLead = false;
